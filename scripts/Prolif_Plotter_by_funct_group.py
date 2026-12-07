@@ -158,41 +158,37 @@ def plotter(df, df_perc, outpath, size=[15, 9], x_label="Time (ns)"):
 
 # File and dir input
 parser = argparse.ArgumentParser(description="Plotting ProLIF Barcode with interactions grouped by functional group")
-parser.add_argument("--data", required=True, help="Absolute path to the folder containing interaction data calcualted with ProLIF")
-parser.add_argument("--output", required=True, help="Absolute path to the output folder")
-parser.add_argument('--funct_groups_PIP', type=json.loads, required=True, help="Definition of the PIP functional groups. It is a dictionary passed as a JSON string")
-parser.add_argument('--funct_groups_ATP', type=json.loads, required=True, help="Definition of the ATP functional groups. It is a dictionary passed as a JSON string")
 parser.add_argument('--sim_name', required=True, help="Name of the simulation used for the output file folders and names")
+parser.add_argument('--LIG_name', required=True, help="Name used to define the file containing the ligand interactions (this name has to be the last element of the file)")
+parser.add_argument('--funct_groups_LIG', type=json.loads, required=True, help="Definition of the PIP functional groups. It is a dictionary passed as a JSON string")
+parser.add_argument("--data_dir", required=True, help="Absolute path to the folder containing interaction data calcualted with ProLIF")
+parser.add_argument("--output_dir", required=True, help="Absolute path to the output folder")
 args = parser.parse_args()
 
-data_path = args.data
-output_path = args.output
-funct_groups_PIP = args.funct_groups_PIP
-funct_groups_ATP = args.funct_groups_ATP
 sim_name = args.sim_name
+LIG_name = args.LIG_name
+funct_groups_LIG = args.funct_groups_LIG
+data_dir = args.data_dir
+output_dir = args.output_dir
+
 
 date = date.today().strftime("%Y%m%d")
-os.makedirs(output_path, exist_ok=True) #Creates the output directory
+os.makedirs(output_dir, exist_ok=True) #Creates the output directory
 
 
 # Data Loading and Barcode Plotting
+df_regrouped = pd.DataFrame()
+df_perc = pd.DataFrame()
+LIG_name = LIG_name # Used to search the correct input file, and to generate the name of the output file
+input_file = [f for f in os.listdir(data_dir) if f.endswith(f"{LIG_name}.pkl")] # Finds the interaction file name
 
-for ligand in ["LIG-A", "LIG-C", "ATP-A", "ATP-C"]:
-    df_regrouped = pd.DataFrame()
-    df_perc = pd.DataFrame()
-    file_ending = ligand # Used to search the correct input file, and to generate the name of the output file
-    input_file = [f for f in os.listdir(data_path) if f.endswith(f"{file_ending}.pkl")] # Finds the interaction file name
-
-    fp = plf.Fingerprint.from_pickle(f"{data_path}{input_file[0]}") # Loads the interaction file name
-    if ligand.startswith("LIG"):
-        df_regrouped = group_df_by_functional_group(funct_groups_PIP, fp)
-    elif ligand.startswith("ATP"):
-        df_regrouped = group_df_by_functional_group(funct_groups_ATP, fp)
-        
-    df_regrouped.to_csv(f"{output_path}/{date}_interaction_fingerprint_grouped_{sim_name}_{file_ending}.txt", sep='\t', encoding='utf-8') # Saving the interaction dataframe grouped by functional group
+fp = plf.Fingerprint.from_pickle(f"{data_dir}{input_file[0]}") # Loads the interaction file name
+df_regrouped = group_df_by_functional_group(funct_groups_LIG, fp)
     
-    df_perc = (df_regrouped.mean().to_frame(name="%").T * 100).round(2)
-    height = len(df_regrouped.columns) * 0.4  # The hight of the plot (y axis) is based on the number of interactions to plot
-    plotter(df_regrouped, df_perc, f"{output_path}/{date}_interaction_plot_grouped_{sim_name}_{file_ending}.svg", [18, height]) # Plots the interactions
+df_regrouped.to_csv(os.path.join(output_dir,f"{date}_interaction_fingerprint_grouped_{sim_name}_{LIG_name}.txt"), sep='\t', encoding='utf-8') # Saving the interaction dataframe grouped by functional group
+
+df_perc = (df_regrouped.mean().to_frame(name="%").T * 100).round(2)
+height = len(df_regrouped.columns) * 0.4  # The hight of the plot (y axis) is based on the number of interactions to plot
+plotter(df_regrouped, df_perc, os.path.join(output_dir,f"{date}_interaction_plot_grouped_{sim_name}_{LIG_name}.svg"), [18, height]) # Plots the interactions
 
 
