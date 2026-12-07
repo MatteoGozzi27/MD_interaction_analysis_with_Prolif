@@ -6,15 +6,16 @@ import MDAnalysis as mda
 import prolif as plf
 from prolif.plotting.barcode import Barcode
 from matplotlib.ticker import LinearLocator
+import argparse
 
 from datetime import date
 import os
 
-# Functions
+#%% - Functions
 
 def barcode_plotter(fp, fig_name, fig_size=[15, 9]):
     #style definition
-    plt.style.use('/nfs/home/mgozzi/Presentations_Posters/matplotlib_style_sheets/papers.mplstyle')
+    #plt.style.use('/nfs/home/mgozzi/Presentations_Posters/matplotlib_style_sheets/papers.mplstyle')
     Barcode.COLORS["PiStacking"] = "#D200FF"
     Barcode.COLORS["Hydrophobic"] = "#FFB83D"
     Barcode.COLORS["Anionic"] = "#1100fc"
@@ -45,8 +46,33 @@ def barcode_plotter(fp, fig_name, fig_size=[15, 9]):
     #plt.show()
 
 
-# Variable Initialisation
+#%% - Variable Initialisation
+parser = argparse.ArgumentParser(description="Calculating interaction during MDs using ProLIF. Optional: for protein-protein interaction the barcode can be plotted.")
+parser.add_argument('--sim_name', required=True, help="Name of the simulation used to name the output file folders and names.")
+parser.add_argument('--SEL', required=True, help="The interactions will be calculated between this selection and the surrounding protein atoms. The selection follows the MDanalysis syntax.")
+parser.add_argument('--SEL_name', required=True, help="Selection-specific name used for the output files.")
+parser.add_argument('--int_radius', type=float, help="Radius around SEL that will be used to select protein residues to calculate the interactions.")
 
+parser.add_argument('--plot', type=bool, help="Boolean selection to generate the plot. If SEL includes only protein, the plot can be generated straight away.")
+
+parser.add_argument("--MD_trj", required=True, help="Absolute path to the trajectory file of the MD.")
+parser.add_argument("--MD_top", required=True, help="Absolute path to the topology file of the MD (either .psf or .pdb).")
+parser.add_argument("--output_dir", required=True, help="Absolute path to the output folder.")
+args = parser.parse_args()
+
+
+sim_name = args.sim_name
+SEL = args.SEL
+SEL_name = args.SEL_name
+int_radius = args.int_int_radius
+
+plot = args.plot
+
+MD_trj = args.MD_trj
+MD_top = args.MD_top
+output_dir = args.output_dir
+
+#%%
 name=os.getcwd()
 directories = name.split("/")
 #Name of the output folder
