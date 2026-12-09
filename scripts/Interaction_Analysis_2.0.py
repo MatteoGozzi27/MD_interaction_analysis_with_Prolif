@@ -15,39 +15,6 @@ from datetime import date
 import os
 
 #%% - Functions
-
-def barcode_plotter(fp, output_path, output_name, fig_size=[15, 9]):
-    #style definition
-    #plt.style.use('/nfs/home/mgozzi/Presentations_Posters/matplotlib_style_sheets/papers.mplstyle')
-    Barcode.COLORS["PiStacking"] = "#D200FF"
-    Barcode.COLORS["Hydrophobic"] = "#FFB83D"
-    Barcode.COLORS["Anionic"] = "#1100fc"
-
-    # Barcode generation
-
-    #%matplotlib ipympl
-    ax = fp.plot_barcode(
-        figsize=fig_size
-    )
-
-    # Barcode Formatting
-
-    ## X Ticks
-    ax.tick_params(axis='y', pad=7)
-    ax.xaxis.set_major_locator(LinearLocator(numticks=11))
-    ax.set_xticklabels([0,50,100,150,200,250,300,350,400,450,500])
-    ax.set_xlabel("Time (ns)")
-
-    ## Y Labels
-    new_labels = [tick.get_text()[:-3] for tick in ax.get_yticklabels()]
-    ax.set_yticklabels(new_labels)
-    ax.get_legend().remove()
-
-    fig = ax.get_figure()
-    plt.tight_layout()
-    plt.savefig(f"{output_path}_{output_name}.svg")
-    #plt.show()
-
 def plotter(df_bin, df_perc, int_perc_cutoff, len_trj_ns, outpath, size=[15, 9], x_label="Time (ns)"):
     # Style definition
     #plt.style.use('~/file_preziosi/matplotlib_style_sheets/papers.mplstyle')
@@ -80,7 +47,7 @@ def plotter(df_bin, df_perc, int_perc_cutoff, len_trj_ns, outpath, size=[15, 9],
     ax.xaxis.set_major_locator(LinearLocator(numticks=n_ticks)) 
     ax.set_xticks(ax.get_xticks()) # This fixes the tick position and solves the Userwarning
     x_ticks_labels = [int(t * len_trj_ns/(n_ticks-1)) for t in range(0,n_ticks) ]
-    print(x_ticks_labels)
+    #print(x_ticks_labels)
     ax.set_xticklabels(x_ticks_labels, size=20)       
     ax.set_xlabel(x_label, size=24, labelpad=20)
 
@@ -117,7 +84,7 @@ def plotter(df_bin, df_perc, int_perc_cutoff, len_trj_ns, outpath, size=[15, 9],
     fig = ax.get_figure()
     plt.tight_layout()
     plt.savefig(outpath)
-    plt.show()
+    #plt.show()
 
 
 #%% - Variable Initialisation
@@ -133,7 +100,7 @@ parser.add_argument('--int_radius', type=float,
 parser.add_argument('--int_perc_cutoff', type=int,
                     help='Minimum persistency for an interaction to be plotted. It is required if the plots are generated')
 
-parser.add_argument('--plot', type=bool, 
+parser.add_argument('--plot', 
                     help="Boolean selection to generate the plot. If SEL includes only protein, the plot can be generated straight away.")
 
 parser.add_argument("--MD_top", required=True, 
@@ -157,6 +124,14 @@ MD_trj = args.MD_trj
 MD_top = args.MD_top
 output_dir = args.output_dir
 
+# Convert plot string to boolean
+if args.plot.lower() in ['true', 'yes', '1']:
+    plot = True
+elif args.plot.lower() in ['false', 'no', '0']:
+    plot = False
+else:
+    parser.error("--plot must be 'yes' or 'no'")
+
 if len(SEL_names) != len(SELs):
     parser.error(f"Number of selections ({len(SELs)}) must match number of names ({len(SEL_names)})")
 
@@ -164,29 +139,15 @@ if plot and int_perc_cutoff is None:
     parser.error("When plot == True --int_perc_cutoff must be specified")
 
 #%%
-sim_name = "8OY1_apo_F215A_run1"
-SELs = ["resid 200-219 and protein"]
-SEL_names = ["switch-region-II"]
-int_radius = 6
-int_perc_cutoff = 10
-
-plot = True
-
-MD_top = "../test_data/8OY1_apo_F215A/run1/step3_input.psf"
-MD_trj = "../test_data/8OY1_apo_F215A/run1/step5_1_aln.xtc"
-output_dir = "../test-resuts"
-
-#%%
 today = date.today().strftime("%Y%m%d")
-output_path = os.path.join(output_dir, sim_name)
 
 #Create Output Directory
-if not os.path.exists(output_path):
+if not os.path.exists(output_dir):
     #Checks if the output directory already exixts. If not it geenrates it
-    os.makedirs(output_path)
-    print(f"Created directory: {output_path}\n")
+    os.makedirs(output_dir)
+    print(f"Created directory: {output_dir}\n")
 else:
-    print(f"Directory {output_path} already exists! Do you want to overwrite the content?\n")
+    print(f"Directory {output_dir} already exists! Do you want to overwrite the content?\n")
 
 #%%
 # Load topology and trajectory
@@ -214,16 +175,17 @@ for SEL, SEL_name in zip(SELs, SEL_names):
     fp = plf.Fingerprint(interactions_set, count= True)
     fp.run(u.trajectory, sel, protein)
     # Write calculated interaction fingerprints
-    fp.to_pickle(os.path.join(output_path, f'{today}_{sim_name}_int-fingerprint_{SEL_name}_{int_radius}.pkl'))
+    fp.to_pickle(os.path.join(output_dir, f'{today}_{sim_name}_int-fingerprint_{SEL_name}_{int_radius}.pkl'))
 
     df_binary = fp.to_dataframe() > 0
     df_perc = df_binary.mean().sort_values(ascending=False).to_frame(name="%").T*100
-    df_perc.to_csv(os.path.join(output_path, f'{today}_{sim_name}_int-perc_{SEL_name}_{int_radius}'), sep='\t', encoding='utf-8')
+    df_perc.to_csv(os.path.join(output_dir, f'{today}_{sim_name}_int-perc_{SEL_name}_{int_radius}.txt'), sep='\t', encoding='utf-8')
 
     if plot:
+        len_trj_ns = len(u.trajectory) * 0.02
         plotter(df_binary, df_perc, 
                 int_perc_cutoff, 
-                len(u.trajectory)/10, 
-                os.path.join(output_path, f'{today}_{sim_name}_interactions_{SEL_name}_radius-{int_radius}_above-{int_perc_cutoff}.svg'))
+                len_trj_ns,
+                os.path.join(output_dir, f'{today}_{sim_name}_interactions_{SEL_name}_radius-{int_radius}_above-{int_perc_cutoff}.svg'))
 
 # %%
