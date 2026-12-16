@@ -4,6 +4,7 @@
 # source ~/UV_venvs/prolif/bin/activate
 
 # Variable specific for each system
+# If more selections are used, they should be contained between () in the SEL and SEL_name variables
 system_name="8OY1_Apo"
 MD_dir="/home/nwz.wwu.de/mgozzi/storage/GIV_inhibitors/dynamics/${system_name}" # folder containing the run folders
 SEL="resid 200-219 and protein"
