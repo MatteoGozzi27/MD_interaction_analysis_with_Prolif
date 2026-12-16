@@ -5,7 +5,7 @@
 
 # Variable specific for each system
 system_name="PI3P_New"
-thresh=0.10
+int_perc_cutoff=10
 ns_per_frame=0.1 # time between two trj frames, used for the x axis
 
 # One entry per ligand. The name has to be present in the .pkl file names: "LIG" is used for both LIG-A and LIG-C
@@ -18,10 +18,10 @@ funct_groups='{
 # This for cycle does not need to be modified
 for run in run1 run2 run3; do
     uv run python ../scripts/Prolif_Plotter_by_funct_group_2.0.py \
-            --funct_groups "$funct_groups" \
-            --data "../test_data/${system_name}/${run}" \
-            --output "../test-results/${system_name}/${run}/" \
             --sim_name "${system_name}_${run}" \
-            --thresh "$thresh" \
-            --ns_per_frame "$ns_per_frame"
+            --funct_groups "${funct_groups}" \
+            --int_perc_cutoff ${int_perc_cutoff} \
+            --ns_per_frame ${ns_per_frame} \
+            --data_dir "../test_data/${system_name}/${run}/" \
+            --output_dir "../test-results/${system_name}/${run}/"
 done

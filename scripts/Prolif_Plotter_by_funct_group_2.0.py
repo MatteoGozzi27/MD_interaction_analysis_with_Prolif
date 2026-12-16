@@ -47,11 +47,14 @@ def parse_funct_groups(text):
     return funct_groups
 
 
-# The threshold is a fraction: this avoids that 10 is passed instead of 0.10
-def parse_threshold(text):
-    value = float(text)
-    if not 0 <= value <= 1:
-        raise argparse.ArgumentTypeError("must be a fraction between 0 and 1 (es. 0.10 for 10%)")
+# The cutoff is an integer percentage, as in Interaction_Analysis_2.1.py: 0.10 is not accepted instead of 10
+def parse_perc_cutoff(text):
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if not 0 <= value <= 100:
+        raise argparse.ArgumentTypeError("must be an integer percentage between 0 and 100 (es. 10 for 10%)")
     return value
 
 
@@ -214,24 +217,24 @@ def main():
     parser.add_argument('--funct_groups', type=parse_funct_groups, required=True,
                         help='Functional groups of all the ligands, as a JSON string: {"LIG": {"P_1": [32, 33]}, "ATP": {"Adenine": [5, 6]}}. '
                              'The ligand names have to be present in the .pkl file names. "LIG" is also used for LIG-A, LIG-C, ...')
-    parser.add_argument('--data', required=True,
+    parser.add_argument('--data_dir', required=True,
                         help="Path to the folder containing the interaction data (.pkl) calculated with ProLIF")
-    parser.add_argument('--output', required=True,
+    parser.add_argument('--output_dir', required=True,
                         help="Path to the output folder")
-    parser.add_argument('--thresh', type=parse_threshold, default=0.0,
-                        help="Minimum persistency for an interaction to be plotted, as a fraction (es. 0.10 for 10%%). Default: all are plotted")
+    parser.add_argument('--int_perc_cutoff', type=parse_perc_cutoff, default=0,
+                        help="Minimum persistency for an interaction to be plotted, in percentage (es. 10 for 10%%). Default: all are plotted")
     parser.add_argument('--ns_per_frame', type=float, default=0.1,
                         help="Time between two analysed frames in ns, used for the x axis. Default: 0.1 (timestep 2 fs and frames written every 50000 steps)")
     args = parser.parse_args()
 
     today = date.today().strftime("%Y%m%d")
-    ligand_files = find_ligand_files(args.data, args.funct_groups, args.sim_name)
-    os.makedirs(args.output, exist_ok=True) # Creates the output directory
+    ligand_files = find_ligand_files(args.data_dir, args.funct_groups, args.sim_name)
+    os.makedirs(args.output_dir, exist_ok=True) # Creates the output directory
 
     # Data Loading and Barcode Plotting
     for ligand, (file_name, funct_groups) in ligand_files.items():
         print(f"{ligand}: {file_name}")
-        fp = plf.Fingerprint.from_pickle(os.path.join(args.data, file_name))
+        fp = plf.Fingerprint.from_pickle(os.path.join(args.data_dir, file_name))
 
         # The atom indices are relative to each residue, so different ligand residues in the same file would be merged together
         lig_residues = sorted({str(lig_res) for pairs in fp.ifp.values() for lig_res, _ in pairs})
@@ -244,19 +247,19 @@ def main():
             continue
 
         # Saving the interaction dataframe grouped by functional group (not filtered)
-        df_regrouped.to_csv(os.path.join(args.output, f"{today}_interaction_fingerprint_grouped_{args.sim_name}_{ligand}.txt"), sep='\t', encoding='utf-8')
+        df_regrouped.to_csv(os.path.join(args.output_dir, f"{today}_interaction_fingerprint_grouped_{args.sim_name}_{ligand}.txt"), sep='\t', encoding='utf-8')
 
-        # Here the dataframe is filtered removing interactions with persistency < threshold
-        df_filtered = df_regrouped.loc[:, df_regrouped.mean() >= args.thresh]
+        # Here the dataframe is filtered removing interactions with persistency < int_perc_cutoff
+        df_filtered = df_regrouped.loc[:, df_regrouped.mean() * 100 >= args.int_perc_cutoff]
         if df_filtered.empty:
-            print(f"No interactions above the {args.thresh:.0%} threshold for {ligand}")
+            print(f"No interactions above the {args.int_perc_cutoff}% cutoff for {ligand}")
             continue
 
         df_perc = (df_filtered.mean().to_frame(name="%").T * 100).round(2)
         height = max(len(df_filtered.columns) * 0.4, 4)  # The height of the plot (y axis) is based on the number of interactions to plot
         len_trj_ns = len(fp.ifp) * args.ns_per_frame
         plotter(df_filtered, df_perc, len_trj_ns,
-                os.path.join(args.output, f"{today}_interaction_plot_grouped_{args.sim_name}_{ligand}_threshold-{args.thresh * 100:g}.svg"),
+                os.path.join(args.output_dir, f"{today}_interaction_plot_grouped_{args.sim_name}_{ligand}_threshold-{args.int_perc_cutoff}.svg"),
                 (18, height))
 
 
