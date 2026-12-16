@@ -11,11 +11,14 @@ int_radius=6
 int_perc_cutoff=20
 plot=yes
 
+# ProLIF already parallelises each run: this limits the cores used by each of them (3 runs x 8 = 24 cores)
+export PROLIF_N_JOBS=8
+
 
 # This for cylce does not need to be modified
 for run in run1 run2 run3; do
-        # Switch II
-        uv run python ../scripts/Interaction_Analysis_2.0.py \
+        {
+        uv run python ../scripts/Interaction_Analysis_2.1.py \
                 --sim_name "${system_name}_${run}" \
                 --SELs "${SEL}" \
                 --SEL_names "${SEL_name}" \
@@ -24,6 +27,9 @@ for run in run1 run2 run3; do
                 --plot ${plot} \
                 --MD_top "/home/nwz.wwu.de/mgozzi/storage/GIV_inhibitors/dynamics/8OY1_Apo/${run}/step3_input.psf" \
                 --MD_trj "/home/nwz.wwu.de/mgozzi/storage/GIV_inhibitors/dynamics/8OY1_Apo/${run}/step5_1_aln.xtc" \
-                --output_dir "../results/${system_name}/${run}/"             
+                --output_dir "../test-results/${system_name}/${run}/" &&
+    echo "Finished ${system_name} ${run}"
+    } &
 done
-
+wait
+echo "All runs completed."

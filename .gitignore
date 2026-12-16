@@ -1,2 +1,5 @@
 # Ignore XTC files
 *.xtc
+test_data
+test-results
+test-resuts
